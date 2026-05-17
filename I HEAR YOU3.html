@@ -1,0 +1,477 @@
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Electric Notes Background</title>
+
+
+  <link rel="stylesheet" href="space-effects.css" />
+  <link rel="stylesheet" href="triangle-button.css" />
+  <link rel="stylesheet" href="top-marquee.css" />
+  <script src="space-effects.js" defer></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --video-width: 60vw;
+      --page-side-padding: clamp(20px, 5vw, 80px);
+      --section-gap: clamp(34px, 5.5vh, 68px);
+
+   
+      --background-image: url("images/vegetable.jpg");
+      --background-opacity: 0.75;
+    }
+
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      min-height: 100%;
+      background: black;
+      overflow-x: hidden;
+      overflow-y: auto;
+      font-family: "OCR A Extended", "Courier New", monospace;
+      cursor: none;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      position: relative;
+      color: white;
+    }
+
+    .background-image-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-image: var(--background-image);
+      background-position: top center;
+      background-size: 100vw auto;
+      background-repeat: repeat-y;
+      opacity: var(--background-opacity);
+    }
+
+
+    .page {
+      position: relative;
+      z-index: 5;
+      width: 100%;
+      min-height: 100vh;
+      padding-top: calc(var(--marquee-height, 44px) + clamp(42px, 6vh, 70px));
+      padding-bottom: var(--section-gap);
+    }
+
+    .note-section,
+    .video-section {
+      position: relative;
+      z-index: 6;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-left: var(--page-side-padding);
+      padding-right: var(--page-side-padding);
+    }
+
+    .note-section {
+      padding-bottom: var(--section-gap);
+    }
+
+    .note-panel {
+      width: var(--video-width);
+      max-width: 960px;
+      min-width: min(92vw, 360px);
+      border: clamp(3px, 0.35vw, 6px) solid white;
+      background: rgba(0, 0, 0, 0.76);
+      padding: clamp(18px, 2.4vw, 34px);
+      box-shadow:
+        0 0 18px rgba(255, 255, 255, 0.22),
+        0 22px 46px rgba(0, 0, 0, 0.78),
+        inset 0 0 24px rgba(255, 255, 255, 0.05);
+    }
+
+    .note-title {
+      margin-bottom: clamp(14px, 2vw, 24px);
+      color: rgba(255, 255, 255, 0.82);
+      font-size: clamp(12px, 1.1vw, 15px);
+      line-height: 1.4;
+      letter-spacing: 0.08em;
+      text-align: center;
+      user-select: none;
+    }
+
+    .note-buttons {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: clamp(8px, 1.3vw, 16px);
+      width: 100%;
+    }
+
+    .note-btn {
+      min-height: clamp(62px, 7vw, 92px);
+      border: 2px solid white;
+      background: black;
+      color: white;
+      font-family: "OCR A Extended", "Courier New", monospace;
+      font-size: clamp(18px, 2.1vw, 34px);
+      letter-spacing: 0.08em;
+      cursor: none;
+      user-select: none;
+      touch-action: none;
+      box-shadow:
+        0 0 10px rgba(255, 255, 255, 0.22),
+        inset 0 0 14px rgba(255, 255, 255, 0.06);
+      transition:
+        transform 0.12s ease,
+        background 0.12s ease,
+        color 0.12s ease,
+        box-shadow 0.12s ease;
+    }
+
+    .note-btn:hover,
+    .note-btn:focus-visible {
+      box-shadow:
+        0 0 16px rgba(255, 255, 255, 0.45),
+        inset 0 0 18px rgba(255, 255, 255, 0.1);
+      outline: none;
+    }
+
+    .note-btn.playing {
+      background: white;
+      color: black;
+      transform: scale(0.95);
+      box-shadow:
+        0 0 20px rgba(255, 255, 255, 0.85),
+        0 0 42px rgba(255, 255, 255, 0.38),
+        inset 0 0 16px rgba(0, 0, 0, 0.22);
+    }
+
+    .video-section {
+      gap: clamp(14px, 2.5vh, 26px);
+      padding-top: 0;
+    }
+
+    .video-frame {
+      width: var(--video-width);
+      max-width: 960px;
+      min-width: min(92vw, 360px);
+      border: 1px solid rgba(255, 255, 255, 0.52);
+      box-shadow:
+        0 0 16px rgba(255, 255, 255, 0.22),
+        0 22px 46px rgba(0, 0, 0, 0.78);
+      background: rgba(0, 0, 0, 0.68);
+    }
+
+    .main-video {
+      display: block;
+      width: 100%;
+      min-height: clamp(220px, 34vw, 540px);
+      max-height: 80vh;
+      object-fit: contain;
+      background: black;
+      cursor: none;
+    }
+
+    .video-notes {
+      width: var(--video-width);
+      max-width: 960px;
+      min-width: min(92vw, 360px);
+      min-height: clamp(130px, 18vh, 230px);
+      padding: clamp(14px, 1.8vw, 22px);
+      border: 1px solid rgba(255, 255, 255, 0.52);
+      background: rgba(0, 0, 0, 0.48);
+      color: rgba(255, 255, 255, 0.9);
+      font-family: "OCR A Extended", "Courier New", monospace;
+      font-size: clamp(13px, 1.15vw, 16px);
+      line-height: 1.55;
+      box-shadow:
+        0 0 14px rgba(255, 255, 255, 0.16),
+        inset 0 0 18px rgba(255, 255, 255, 0.04);
+    }
+
+    .video-notes p {
+      margin: 0 0 1em;
+    }
+
+    .video-notes p:last-child {
+      margin-bottom: 0;
+    }
+
+    @media (max-width: 760px) {
+      :root {
+        --video-width: 86vw;
+      }
+
+      .note-buttons {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .note-btn:last-child {
+        grid-column: 1 / -1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="top-marquee" aria-label="Scrolling announcement">
+    <div class="marquee-track">
+      <span class="marquee-text">Electronic musical instruments!</span>
+    </div>
+  </div>
+
+  <div class="background-image-layer" aria-hidden="true"></div>
+
+  <main class="page" aria-label="Electric note buttons and video notes page">
+    <section class="note-section" aria-label="Electric current scale buttons">
+      <div class="note-panel">
+        <div class="note-title">HOLD A BUTTON TO PLAY ELECTRIC CURRENT NOTES</div>
+        <div class="note-buttons" aria-label="Do Re Mi Fa So electric notes">
+          <button class="note-btn" type="button" data-note="261.63">DO</button>
+          <button class="note-btn" type="button" data-note="293.66">RE</button>
+          <button class="note-btn" type="button" data-note="329.63">MI</button>
+          <button class="note-btn" type="button" data-note="349.23">FA</button>
+          <button class="note-btn" type="button" data-note="392.00">SO</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="video-section" aria-label="Video and notes">
+      <div class="video-frame">
+        <video class="main-video" id="mainVideo" controls playsinline preload="auto" poster="images/video-poster.jpg">
+          <source src="images/I HEAR YOU3.mp4" type="video/mp4" />
+        </video>
+      </div>
+
+      <div class="video-notes" aria-label="Video notes">
+        <p>The musician training center: Once you start playing, you can't stop! Although there are only three scales, you can keep playing for a long time. I tried to add a new scale "Fa" by myself, but failed. Because I really didn't know which interface to connect or what size of resistor was suitable.🎶🎵🎻</p>
+      </div>
+    </section>
+  </main>
+
+  <a class="triangle-button" href="David.html" aria-label="Go to cursor page" title="Go to cursor page"></a>
+
+  <script>
+    const mainVideo = document.getElementById("mainVideo");
+    const noteButtons = Array.from(document.querySelectorAll(".note-btn"));
+
+    let audioContext = null;
+    const activeNotes = new Map();
+
+    function getAudioContext() {
+      if (!audioContext) {
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      }
+
+      if (audioContext.state === "suspended") {
+        audioContext.resume();
+      }
+
+      return audioContext;
+    }
+
+    function makeDistortionCurve(amount = 52) {
+      const samples = 44100;
+      const curve = new Float32Array(samples);
+      const deg = Math.PI / 180;
+
+      for (let i = 0; i < samples; i += 1) {
+        const x = (i * 2) / samples - 1;
+        curve[i] = ((3 + amount) * x * 20 * deg) / (Math.PI + amount * Math.abs(x));
+      }
+
+      return curve;
+    }
+
+    function createNoiseSource(ctx) {
+      const bufferSize = ctx.sampleRate * 1.5;
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+
+      for (let i = 0; i < bufferSize; i += 1) {
+        data[i] = (Math.random() * 2 - 1) * 0.42;
+      }
+
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      return source;
+    }
+
+    function createElectricNote(frequency) {
+      const ctx = getAudioContext();
+      const now = ctx.currentTime;
+
+      const output = ctx.createGain();
+      const filter = ctx.createBiquadFilter();
+      const distortion = ctx.createWaveShaper();
+
+      const mainOsc = ctx.createOscillator();
+      const edgeOsc = ctx.createOscillator();
+      const humOsc = ctx.createOscillator();
+      const vibratoOsc = ctx.createOscillator();
+      const vibratoGain = ctx.createGain();
+
+      const mainGain = ctx.createGain();
+      const edgeGain = ctx.createGain();
+      const humGain = ctx.createGain();
+
+      const noiseSource = createNoiseSource(ctx);
+      const noiseFilter = ctx.createBiquadFilter();
+      const noiseGain = ctx.createGain();
+
+      mainOsc.type = "sawtooth";
+      edgeOsc.type = "square";
+      humOsc.type = "sine";
+      vibratoOsc.type = "sine";
+
+      mainOsc.frequency.value = frequency;
+      edgeOsc.frequency.value = frequency * 2.01;
+      humOsc.frequency.value = 50;
+      vibratoOsc.frequency.value = 8.5;
+      vibratoGain.gain.value = 5.2;
+
+      mainGain.gain.value = 0.24;
+      edgeGain.gain.value = 0.08;
+      humGain.gain.value = 0.055;
+      noiseGain.gain.value = 0.032;
+
+      filter.type = "lowpass";
+      filter.frequency.value = 1850;
+      filter.Q.value = 8;
+
+      noiseFilter.type = "highpass";
+      noiseFilter.frequency.value = 850;
+
+      distortion.curve = makeDistortionCurve(56);
+      distortion.oversample = "4x";
+
+      output.gain.setValueAtTime(0.0001, now);
+      output.gain.exponentialRampToValueAtTime(0.34, now + 0.045);
+
+      vibratoOsc.connect(vibratoGain);
+      vibratoGain.connect(mainOsc.frequency);
+      vibratoGain.connect(edgeOsc.frequency);
+
+      mainOsc.connect(mainGain);
+      edgeOsc.connect(edgeGain);
+      humOsc.connect(humGain);
+
+      mainGain.connect(filter);
+      edgeGain.connect(filter);
+      humGain.connect(filter);
+      filter.connect(distortion);
+
+      noiseSource.connect(noiseFilter);
+      noiseFilter.connect(noiseGain);
+      noiseGain.connect(distortion);
+
+      distortion.connect(output);
+      output.connect(ctx.destination);
+
+      mainOsc.start(now);
+      edgeOsc.start(now);
+      humOsc.start(now);
+      vibratoOsc.start(now);
+      noiseSource.start(now);
+
+      return {
+        ctx,
+        output,
+        nodes: [mainOsc, edgeOsc, humOsc, vibratoOsc, noiseSource],
+        disconnectNodes: [output, filter, distortion, mainGain, edgeGain, humGain, noiseFilter, noiseGain, vibratoGain]
+      };
+    }
+
+    function startNote(button) {
+      if (activeNotes.has(button)) return;
+
+      const frequency = Number(button.dataset.note);
+      const note = createElectricNote(frequency);
+
+      activeNotes.set(button, note);
+      button.classList.add("playing");
+    }
+
+    function stopNote(button) {
+      const note = activeNotes.get(button);
+      if (!note) return;
+
+      const now = note.ctx.currentTime;
+      note.output.gain.cancelScheduledValues(now);
+      note.output.gain.setValueAtTime(Math.max(note.output.gain.value, 0.0001), now);
+      note.output.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+
+      window.setTimeout(() => {
+        note.nodes.forEach((node) => {
+          try {
+            node.stop();
+          } catch (error) {
+            /* Some nodes may already be stopped. */
+          }
+        });
+
+        [...note.nodes, ...note.disconnectNodes].forEach((node) => {
+          try {
+            node.disconnect();
+          } catch (error) {
+            /* Some nodes may already be disconnected. */
+          }
+        });
+      }, 130);
+
+      activeNotes.delete(button);
+      button.classList.remove("playing");
+    }
+
+    function stopAllNotes() {
+      noteButtons.forEach(stopNote);
+    }
+
+    noteButtons.forEach((button) => {
+      button.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        button.setPointerCapture(event.pointerId);
+        startNote(button);
+      });
+
+      button.addEventListener("pointerup", (event) => {
+        stopNote(button);
+        try {
+          button.releasePointerCapture(event.pointerId);
+        } catch (error) {
+          /* Pointer capture may already be released. */
+        }
+      });
+
+      button.addEventListener("pointercancel", () => stopNote(button));
+      button.addEventListener("pointerleave", () => stopNote(button));
+
+      button.addEventListener("keydown", (event) => {
+        if (event.key === " " || event.key === "Enter") {
+          event.preventDefault();
+          startNote(button);
+        }
+      });
+
+      button.addEventListener("keyup", (event) => {
+        if (event.key === " " || event.key === "Enter") {
+          stopNote(button);
+        }
+      });
+    });
+
+    window.addEventListener("blur", stopAllNotes);
+
+    mainVideo.addEventListener("click", () => {
+      if (mainVideo.paused) {
+        mainVideo.play();
+      } else {
+        mainVideo.pause();
+      }
+    });
+  </script>
+</body>
+</html>

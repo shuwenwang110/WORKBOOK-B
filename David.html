@@ -1,0 +1,331 @@
+<head>
+
+<link rel="stylesheet" href="top-marquee.css" />
+
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DAVID TOON LINE ROTATION</title>
+
+  <!-- Keep the same star background and custom mouse effects -->
+  <link rel="stylesheet" href="space-effects.css" />
+  <link rel="stylesheet" href="triangle-button.css" />
+  <script src="space-effects.js" defer></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --model-size: 50;
+    }
+
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: black;
+      color: white;
+      font-family: "OCR A Extended", "Courier New", monospace;
+      cursor: none;
+    }
+
+    body {
+      position: relative;
+    }
+
+    .stage {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      width: 100vw;
+      height: 100vh;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+    }
+
+    #davidCanvas {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      background: transparent;
+      pointer-events: none;
+    }
+
+    .loading-text {
+      position: fixed;
+      left: 50%;
+      bottom: clamp(24px, 5vh, 54px);
+      transform: translateX(-50%);
+      z-index: 10;
+      width: min(86vw, 760px);
+      color: rgba(255, 255, 255, 0.86);
+      text-align: center;
+      font-size: clamp(12px, 1.1vw, 15px);
+      line-height: 1.6;
+      letter-spacing: 0.04em;
+      pointer-events: none;
+      text-shadow: 0 0 12px rgba(0, 0, 0, 0.9);
+    }
+
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+<div class="top-marquee" aria-label="Scrolling announcement">
+  <div class="marquee-track">
+    <span class="marquee-text">DAVID.EXE TEST////TEST////TEST////TEST////TEST ·</span>
+  </div>
+</div>
+
+  <main class="stage" aria-label="David 3D model following mouse rotation">
+    <canvas id="davidCanvas"></canvas>
+  </main>
+
+  <div class="loading-text" id="loadingText">
+    LOADING DAVID.OBJ...
+  </div>
+
+  <a class="triangle-button" href="index.html" aria-label="Go back" title="Go back"></a>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
+
+  <script>
+    const MODEL_SCREEN_WIDTH_PERCENT = 25;
+
+    // Line-heavy 3D-to-2D style settings.
+    const TOON_BASE_COLOR = 0xd4d4d4;
+    const INK_LINE_COLOR = 0x050505;
+    const EDGE_THRESHOLD_ANGLE = 5;
+    const EDGE_LINE_OPACITY = 0.40;
+    const WIRE_LINE_OPACITY = 0.00;
+
+    // Put David.obj next to this HTML file, or inside images / models.
+    // The page will try these paths in order.
+    const MODEL_PATHS = [
+      "David.obj",
+      "images/David.obj",
+      "models/David.obj"
+    ];
+
+    const canvas = document.getElementById("davidCanvas");
+    const loadingText = document.getElementById("loadingText");
+
+    function setLoadingMessage(message) {
+      loadingText.innerHTML = message;
+      loadingText.classList.remove("hidden");
+    }
+
+    function hideLoadingMessage() {
+      loadingText.classList.add("hidden");
+    }
+
+    if (location.protocol === "file:") {
+      setLoadingMessage(
+        "THE MODEL PATH MAY BE CORRECT, BUT THE BROWSER IS BLOCKING LOCAL .OBJ LOADING.<br>OPEN THIS PAGE WITH VS CODE LIVE SERVER INSTEAD OF DOUBLE-CLICKING THE HTML FILE."
+      );
+    }
+
+    if (!window.THREE || !THREE.OBJLoader) {
+      setLoadingMessage(
+        "THREE.JS OR OBJLOADER DID NOT LOAD.<br>CHECK YOUR INTERNET CONNECTION OR DOWNLOAD THREE.JS LOCALLY."
+      );
+    }
+
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      alpha: true,
+      antialias: true
+    });
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setClearColor(0x000000, 0);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.OrthographicCamera(-50, 50, 50, -50, 0.1, 1000);
+    camera.position.set(0, 0, 180);
+    camera.lookAt(0, 0, 0);
+
+    const modelGroup = new THREE.Group();
+    scene.add(modelGroup);
+
+    // Softer, less bright lighting for a flatter toon look.
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.42);
+    scene.add(ambientLight);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 0.72);
+    keyLight.position.set(3.5, 5.2, 7.5);
+    scene.add(keyLight);
+
+    const sideLight = new THREE.DirectionalLight(0xffffff, 0.22);
+    sideLight.position.set(-4.5, 2.2, 4.5);
+    scene.add(sideLight);
+
+    const rimLight = new THREE.DirectionalLight(0xffffff, 0.18);
+    rimLight.position.set(-3.5, 2.5, -5);
+    scene.add(rimLight);
+
+    let targetRotationX = 0;
+    let targetRotationY = 0;
+    let currentRotationX = 0;
+    let currentRotationY = 0;
+    let loadedModel = null;
+
+    function updateCameraAndRenderer() {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      const aspect = width / height;
+
+      renderer.setSize(width, height, false);
+
+      // Horizontal camera span is always 100 world units.
+      // A model scaled to 50 world units appears around 50% of the window width.
+      camera.left = -50;
+      camera.right = 50;
+      camera.top = 50 / aspect;
+      camera.bottom = -50 / aspect;
+      camera.updateProjectionMatrix();
+    }
+
+    function applyDefaultMaterial(object) {
+      object.traverse((child) => {
+        if (!child.isMesh) return;
+
+        // Light gray toon material: less glossy, less overexposed.
+        child.material = new THREE.MeshToonMaterial({
+          color: TOON_BASE_COLOR,
+          side: THREE.DoubleSide
+        });
+        child.material.polygonOffset = true;
+        child.material.polygonOffsetFactor = 1;
+        child.material.polygonOffsetUnits = 1;
+        child.frustumCulled = false;
+
+        // Strong ink-like feature lines. This helps the side nose / eye socket details read clearly.
+        const edgeGeometry = new THREE.EdgesGeometry(child.geometry, EDGE_THRESHOLD_ANGLE);
+        const edgeLines = new THREE.LineSegments(
+          edgeGeometry,
+          new THREE.LineBasicMaterial({
+            color: INK_LINE_COLOR,
+            transparent: true,
+            opacity: EDGE_LINE_OPACITY,
+            depthTest: true,
+            depthWrite: false
+          })
+        );
+        edgeLines.renderOrder = 5;
+        child.add(edgeLines);
+
+        // A very light full wire overlay gives a heavier drawn-line texture without turning it fully wireframe.
+        const wireGeometry = new THREE.WireframeGeometry(child.geometry);
+        const wireLines = new THREE.LineSegments(
+          wireGeometry,
+          new THREE.LineBasicMaterial({
+            color: INK_LINE_COLOR,
+            transparent: true,
+            opacity: WIRE_LINE_OPACITY,
+            depthTest: true,
+            depthWrite: false
+          })
+        );
+        wireLines.renderOrder = 6;
+        child.add(wireLines);
+      });
+    }
+
+    function centerAndScaleModel(object) {
+      object.updateMatrixWorld(true);
+
+      const box = new THREE.Box3().setFromObject(object);
+      const center = new THREE.Vector3();
+      const size = new THREE.Vector3();
+
+      box.getCenter(center);
+      box.getSize(size);
+
+      object.position.sub(center);
+
+      const width = size.x || 1;
+      const maxDimension = Math.max(size.x, size.y, size.z) || 1;
+
+      // Prefer visual width; if the model is unusually narrow, max dimension keeps it visible.
+      const dimensionForScale = Math.max(width, maxDimension * 0.65);
+      const scale = MODEL_SCREEN_WIDTH_PERCENT / dimensionForScale;
+      object.scale.setScalar(scale);
+
+      object.updateMatrixWorld(true);
+
+      const scaledBox = new THREE.Box3().setFromObject(object);
+      const scaledCenter = new THREE.Vector3();
+      scaledBox.getCenter(scaledCenter);
+      object.position.sub(scaledCenter);
+    }
+
+    function loadOBJFromPaths(paths, index = 0, tried = []) {
+      if (index >= paths.length) {
+        setLoadingMessage(
+          "DAVID.OBJ COULD NOT BE LOADED.<br>TRIED: " + tried.join(" · ") +
+          "<br>MAKE SURE YOU ARE USING LIVE SERVER AND THE FILE NAME MATCHES EXACTLY."
+        );
+        return;
+      }
+
+      const currentPath = paths[index];
+      setLoadingMessage("LOADING MODEL: " + currentPath);
+
+      const loader = new THREE.OBJLoader();
+      loader.load(
+        currentPath,
+        (object) => {
+          loadedModel = object;
+          applyDefaultMaterial(loadedModel);
+          centerAndScaleModel(loadedModel);
+          modelGroup.add(loadedModel);
+          hideLoadingMessage();
+        },
+        undefined,
+        () => {
+          loadOBJFromPaths(paths, index + 1, [...tried, currentPath]);
+        }
+      );
+    }
+
+    function handlePointerMove(event) {
+      const x = event.clientX / window.innerWidth;
+      const y = event.clientY / window.innerHeight;
+
+      const normalizedX = (x - 0.5) * 2;
+      const normalizedY = (y - 0.5) * 2;
+
+      targetRotationY = normalizedX * 0.85;
+      targetRotationX = normalizedY * 0.38;
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      currentRotationX += (targetRotationX - currentRotationX) * 0.08;
+      currentRotationY += (targetRotationY - currentRotationY) * 0.08;
+
+      modelGroup.rotation.x = currentRotationX;
+      modelGroup.rotation.y = currentRotationY;
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("resize", updateCameraAndRenderer);
+
+    updateCameraAndRenderer();
+    loadOBJFromPaths(MODEL_PATHS);
+    animate();
+  </script>
+</body>
+</html>

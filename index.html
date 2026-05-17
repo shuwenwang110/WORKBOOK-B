@@ -1,0 +1,205 @@
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WORKBOOK</title>
+
+  <!-- Shared star background + custom cursor -->
+  <link rel="stylesheet" href="space-effects.css" />
+  <script src="space-effects.js" defer></script>
+
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      background: black;
+      overflow: hidden;
+      cursor: none;
+    }
+
+    /* 四组 */
+    .group {
+      position: absolute;
+      width: 18vw;
+      height: 18vw;
+      transform: translate(-50%, -50%);
+      z-index: 10;
+      transition: all 1.5s cubic-bezier(0.2,1.5,0.3,1);
+    }
+
+    #group1 { top: 50%; left: 12.5%; }
+    #group2 { top: 50%; left: 37.5%; }
+    #group3 { top: 50%; left: 62.5%; }
+    #group4 { top: 50%; left: 87.5%; }
+
+    /* 回字框 */
+    .box {
+      position: absolute;
+      border: 0.2vw solid;
+      box-sizing: border-box;
+      transform-origin: center;
+      transition:
+        transform 1.2s cubic-bezier(0.2,1.6,0.3,1),
+        opacity 0.6s;
+    }
+
+    .red {
+      width: 18vw;
+      height: 18vw;
+      border-color: #ffffff;
+      box-shadow: 0 0 0.4vw #ffffff, 0 0 1vw #ffffff;
+      transition: transform 0.9s cubic-bezier(0.2,1.6,0.3,1);
+    }
+
+    .blue {
+      width: 14vw;
+      height: 14vw;
+      top: 2vw;
+      left: 2vw;
+      border-color: #a8a8a8;
+      box-shadow: 0 0 0.4vw #a8a8a8, 0 0 1vw #a8a8a8;
+      transition: transform 0.7s cubic-bezier(0.2,1.6,0.3,1);
+    }
+
+    .yellow {
+      width: 10vw;
+      height: 10vw;
+      top: 4vw;
+      left: 4vw;
+      border-color: #616161;
+      box-shadow: 0 0 0.4vw #616161, 0 0 1vw #616161;
+      transition: transform 0.5s cubic-bezier(0.2,1.6,0.3,1);
+    }
+
+    /* 波浪 hover */
+    .group:hover .yellow {
+      transform: scale(0.75);
+    }
+
+    .group:hover .blue {
+      transform: scale(0.85);
+    }
+
+    .group:hover .red {
+      transform: scale(0.95);
+    }
+
+    body.no-hover .group:hover .yellow,
+    body.no-hover .group:hover .blue,
+    body.no-hover .group:hover .red {
+      transform: none;
+    }
+
+    /* 数字按钮，保持原来的 div 结构，避免 button 默认样式影响 */
+    .number {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 5vw;
+      font-weight: 700;
+      color: white;
+      text-shadow:
+        0 0 1vw rgba(255,255,255,0.9),
+        0 0 2vw rgba(255,255,255,0.7),
+        0 0 3vw rgba(255,255,255,0.5);
+      z-index: 11;
+      transition: transform 0.6s ease, opacity 0.6s;
+      cursor: none;
+      user-select: none;
+    }
+
+    .group:hover .number {
+      transform: translate(-50%, -50%) scale(1.3);
+    }
+
+    /* 黑幕 */
+    #fade {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: black;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 20;
+      transition: opacity 1.2s ease;
+    }
+  </style>
+</head>
+<body>
+  <div id="group1" class="group">
+    <div class="box red"></div>
+    <div class="box blue"></div>
+    <div class="box yellow"></div>
+    <div class="number" onclick="goPage(document.getElementById('group1'),'cursor note.html')">5</div>
+  </div>
+
+  <div id="group2" class="group">
+    <div class="box red"></div>
+    <div class="box blue"></div>
+    <div class="box yellow"></div>
+    <div class="number" onclick="goPage(document.getElementById('group2'),'Component.html')">6</div>
+  </div>
+
+  <div id="group3" class="group">
+    <div class="box red"></div>
+    <div class="box blue"></div>
+    <div class="box yellow"></div>
+    <div class="number" onclick="goPage(document.getElementById('group3'),'I HEAR YOU2.html')">7</div>
+  </div>
+
+  <div id="group4" class="group">
+    <div class="box red"></div>
+    <div class="box blue"></div>
+    <div class="box yellow"></div>
+    <div class="number" onclick="goPage(document.getElementById('group4'),'I HEAR YOU3.html')">8</div>
+  </div>
+
+  <div id="fade"></div>
+
+  <script>
+    /* 点击动画 */
+    function goPage(clickedGroup, url) {
+      document.body.classList.add("no-hover");
+      let groups = document.querySelectorAll(".group");
+
+      groups.forEach(g => {
+        if (g !== clickedGroup) {
+          let boxes = g.querySelectorAll(".box");
+          boxes.forEach((box, i) => {
+            setTimeout(() => {
+              box.style.transform = "scale(0)";
+              box.style.opacity = "0";
+            }, i * 80);
+          });
+
+          let num = g.querySelector(".number");
+          setTimeout(() => {
+            num.style.transform = "translate(-50%, -50%) scale(0)";
+            num.style.opacity = "0";
+          }, 100);
+        }
+      });
+
+      let num = clickedGroup.querySelector(".number");
+      num.style.transform = "translate(-50%, -50%) scale(0)";
+      num.style.opacity = "0";
+
+      setTimeout(() => {
+        clickedGroup.style.left = "50%";
+        clickedGroup.style.top = "50%";
+        clickedGroup.style.transform = "translate(-50%, -50%) scale(14)";
+      }, 200);
+
+      setTimeout(() => {
+        document.getElementById("fade").style.opacity = 1;
+      }, 600);
+
+      setTimeout(() => {
+        window.location.href = url;
+      }, 1300);
+    }
+  </script>
+</body>
+</html>

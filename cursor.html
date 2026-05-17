@@ -1,0 +1,199 @@
+<head>
+  <link rel="stylesheet" href="triangle-button.css" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cursor Mode Switch</title>
+
+  <!-- star background + star cursor -->
+  <link rel="stylesheet" href="space-effects.css" />
+
+  <!-- p5 cursor modes -->
+  <link rel="stylesheet" href="rainbow-cat.css" />
+  <link rel="stylesheet" href="white-spider.css" />
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: black;
+      font-family: Arial, Helvetica, sans-serif;
+      user-select: none;
+    }
+
+    .stage {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .button-row {
+      width: 78vw;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      align-items: center;
+      justify-items: center;
+      pointer-events: auto;
+    }
+
+    .mode-button {
+      position: relative;
+      width: 16vw;
+      height: 16vw;
+      min-width: 105px;
+      min-height: 105px;
+      max-width: 180px;
+      max-height: 180px;
+      border: 0;
+      padding: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: white;
+      cursor: none;
+      transition: transform 0.9s cubic-bezier(0.2, 1.6, 0.3, 1), filter 0.3s ease;
+    }
+
+    .mode-button:hover {
+      transform: scale(1.08);
+      filter: drop-shadow(0 0 18px rgba(255, 255, 255, 0.65));
+    }
+
+    .mode-button.active {
+      filter: drop-shadow(0 0 24px rgba(255, 255, 255, 0.9));
+    }
+
+    .circle {
+      position: absolute;
+      border: 0.22vw solid;
+      border-radius: 50%;
+      box-sizing: border-box;
+      transform-origin: center;
+      box-shadow: 0 0 0.4vw currentColor, 0 0 1vw currentColor;
+    }
+
+    .circle.outer {
+      inset: 0;
+      color: #ffffff;
+      transition: transform 0.9s cubic-bezier(0.2, 1.6, 0.3, 1);
+    }
+
+    .circle.middle {
+      inset: 12%;
+      color: #a8a8a8;
+      transition: transform 0.7s cubic-bezier(0.2, 1.6, 0.3, 1);
+    }
+
+    .circle.inner {
+      inset: 25%;
+      color: #616161;
+      transition: transform 0.5s cubic-bezier(0.2, 1.6, 0.3, 1);
+    }
+
+    .mode-button:hover .circle.inner {
+      transform: scale(0.75);
+    }
+
+    .mode-button:hover .circle.middle {
+      transform: scale(0.85);
+    }
+
+    .mode-button:hover .circle.outer {
+      transform: scale(0.95);
+    }
+
+    .number {
+      position: absolute;
+      left: 50%;
+      top: 47%;
+      transform: translate(-50%, -50%);
+      font-size: clamp(40px, 5vw, 72px);
+      font-weight: 700;
+      text-shadow:
+        0 0 1vw rgba(255,255,255,0.9),
+        0 0 2vw rgba(255,255,255,0.7),
+        0 0 3vw rgba(255,255,255,0.5);
+      transition: transform 0.6s ease;
+      z-index: 2;
+    }
+
+    .mode-button:hover .number {
+      transform: translate(-50%, -50%) scale(1.3);
+    }
+
+    .hint {
+      position: fixed;
+      left: 50%;
+      top: 75%;
+      transform: translateX(-50%);
+      z-index: 21;
+      color: rgba(255, 255, 255, 0.7);
+      font-size: clamp(12px, 1.2vw, 16px);
+      letter-spacing: 0.04em;
+      text-align: center;
+      pointer-events: none;
+      text-shadow: 0 0 12px rgba(255, 255, 255, 0.4);
+    }
+
+    @media (max-width: 760px) {
+      .button-row {
+        width: 92vw;
+      }
+
+      .mode-button {
+        width: 27vw;
+        height: 27vw;
+      }
+
+      .hint {
+        top: 66%;
+        width: 86vw;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage" aria-label="Cursor mode buttons">
+    <div class="button-row">
+      <button class="mode-button" type="button" data-mode="rainbow" aria-label="Rainbow Cat cursor">
+        <span class="circle outer"></span>
+        <span class="circle middle"></span>
+        <span class="circle inner"></span>
+        <span class="number">🌈</span>
+      </button>
+
+      <button class="mode-button" type="button" data-mode="spider" aria-label="White Spider cursor">
+        <span class="circle outer"></span>
+        <span class="circle middle"></span>
+        <span class="circle inner"></span>
+        <span class="number">🕷</span>
+      </button>
+
+      <button class="mode-button active" type="button" data-mode="star" aria-label="Star cursor">
+        <span class="circle outer"></span>
+        <span class="circle middle"></span>
+        <span class="circle inner"></span>
+        <span class="number">⭐</span>
+      </button>
+    </div>
+  </main>
+
+  <p class="hint">Change Your Cursor</p>
+
+  <script src="libraries/p5.min.js"></script>
+  <script src="space-effects.js" defer></script>
+  <script src="rainbow-cat.js" defer></script>
+  <script src="white-spider.js" defer></script>
+  <script src="app.js" defer></script>
+
+  <a class="triangle-button" href="index.html" aria-label="Go to cursor page" title="Go to cursor page"></a>
+</body>
+</html>

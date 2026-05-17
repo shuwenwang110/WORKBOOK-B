@@ -1,0 +1,509 @@
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Buzz Notes</title>
+
+  <!-- Shared files: star background, star cursor, triangle button, top marquee -->
+  <link rel="stylesheet" href="space-effects.css" />
+  <link rel="stylesheet" href="triangle-button.css" />
+  <link rel="stylesheet" href="top-marquee.css" />
+  <script src="space-effects.js" defer></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --video-width: 60vw;
+      --page-side-padding: clamp(20px, 5vw, 80px);
+      --section-gap: clamp(34px, 5.5vh, 68px);
+      --buzz-border: clamp(4px, 0.45vw, 7px);
+      --ball-size: clamp(58px, 7.2vw, 96px);
+    }
+
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      min-height: 100%;
+      background: black;
+      overflow-x: hidden;
+      overflow-y: auto;
+      font-family: "OCR A Extended", "Courier New", monospace;
+      cursor: none;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      position: relative;
+      color: white;
+    }
+
+    .corner-gif {
+      --corner-offset: clamp(18px, 2.6vw, 38px);
+      position: fixed;
+      top: var(--corner-offset);
+      left: var(--corner-offset);
+      width: clamp(72px, 9vw, 128px);
+      height: auto;
+      z-index: 9200;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    .page {
+      position: relative;
+      z-index: 5;
+      width: 100%;
+      min-height: 100vh;
+      padding-top: calc(var(--marquee-height, 44px) + clamp(42px, 6vh, 70px));
+      padding-bottom: var(--section-gap);
+    }
+
+    .buzz-section,
+    .video-section {
+      position: relative;
+      z-index: 6;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-left: var(--page-side-padding);
+      padding-right: var(--page-side-padding);
+    }
+
+    .buzz-section {
+      padding-bottom: var(--section-gap);
+    }
+
+    .buzz-frame {
+      position: relative;
+      width: var(--video-width);
+      max-width: 960px;
+      min-width: min(92vw, 360px);
+      aspect-ratio: 16 / 9;
+      border: var(--buzz-border) solid white;
+      background: black;
+      overflow: hidden;
+      user-select: none;
+      touch-action: none;
+      cursor: none;
+      box-shadow:
+        0 0 18px rgba(255, 255, 255, 0.22),
+        0 22px 46px rgba(0, 0, 0, 0.78);
+    }
+
+    .signal-bar {
+      position: absolute;
+      top: 7%;
+      right: clamp(22px, 3.2vw, 42px);
+      width: clamp(14px, 2vw, 28px);
+      height: 86%;
+      background: white;
+      pointer-events: none;
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.2);
+    }
+
+    .buzz-ball {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: var(--ball-size);
+      height: var(--ball-size);
+      transform: translate(-50%, -50%);
+      display: grid;
+      place-items: center;
+      border-radius: 999px;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-drag: none;
+      will-change: left, top, transform;
+    }
+
+    .buzz-ball.empty {
+      background: white;
+      box-shadow:
+        0 0 10px rgba(255, 255, 255, 0.28),
+        0 12px 24px rgba(0, 0, 0, 0.56);
+    }
+
+    .buzz-ball.emoji {
+      background: transparent;
+      font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+      font-size: calc(var(--ball-size) * 0.78);
+      line-height: 1;
+      text-shadow:
+        0 0 10px rgba(255, 255, 255, 0.35),
+        0 12px 24px rgba(0, 0, 0, 0.78);
+    }
+
+    .buzz-ball.grabbed {
+      transform: translate(-50%, -50%) scale(1.08);
+      filter: drop-shadow(0 0 14px rgba(255, 255, 255, 0.6));
+    }
+
+    .video-section {
+      gap: clamp(14px, 2.5vh, 26px);
+      padding-top: 0;
+    }
+
+    .video-frame {
+      width: var(--video-width);
+      max-width: 960px;
+      min-width: min(92vw, 360px);
+      border: 1px solid rgba(255, 255, 255, 0.52);
+      box-shadow:
+        0 0 16px rgba(255, 255, 255, 0.22),
+        0 22px 46px rgba(0, 0, 0, 0.78);
+      background: rgba(0, 0, 0, 0.68);
+    }
+
+    .main-video {
+      display: block;
+      width: 100%;
+      min-height: clamp(220px, 34vw, 540px);
+      max-height: 80vh;
+      object-fit: contain;
+      background: black;
+      cursor: none;
+    }
+
+    .video-notes {
+      width: var(--video-width);
+      max-width: 960px;
+      min-width: min(92vw, 360px);
+      min-height: clamp(130px, 18vh, 230px);
+      padding: clamp(14px, 1.8vw, 22px);
+      border: 1px solid rgba(255, 255, 255, 0.52);
+      background: rgba(0, 0, 0, 0.48);
+      color: rgba(255, 255, 255, 0.9);
+      font-family: "OCR A Extended", "Courier New", monospace;
+      font-size: clamp(13px, 1.15vw, 16px);
+      line-height: 1.55;
+      box-shadow:
+        0 0 14px rgba(255, 255, 255, 0.16),
+        inset 0 0 18px rgba(255, 255, 255, 0.04);
+    }
+
+    .video-notes p {
+      margin: 0 0 1em;
+    }
+
+    .video-notes p:last-child {
+      margin-bottom: 0;
+    }
+
+    @media (max-width: 760px) {
+      :root {
+        --video-width: 86vw;
+        --ball-size: clamp(54px, 16vw, 76px);
+      }
+
+      .buzz-frame {
+        min-height: 240px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="top-marquee" aria-label="Scrolling announcement">
+    <div class="marquee-track">
+      <span class="marquee-text">This might be a Reverse Parking Sensor.</span>
+    </div>
+  </div>
+
+  <img class="corner-gif" src="images/I HEAR YOU!.gif" alt="Corner animation" />
+
+  <main class="page" aria-label="Interactive buzz and video notes page">
+    <section class="buzz-section" aria-label="Interactive buzz field">
+      <div class="buzz-frame" id="buzzFrame" aria-label="Drag the ball toward the white signal bar to increase buzz volume">
+        <div class="signal-bar" id="signalBar" aria-hidden="true"></div>
+        <div class="buzz-ball empty" id="buzzBall" aria-hidden="true"></div>
+      </div>
+
+      <audio id="buzzAudio" loop preload="auto">
+        <source src="images/BUZZ.mp3" type="audio/mpeg" />
+
+      </audio>
+    </section>
+
+    <section class="video-section" aria-label="Video and notes">
+      <div class="video-frame">
+        <video class="main-video" id="mainVideo" controls playsinline preload="auto" poster="images/video-poster.jpg">
+          <source src="images/I HEAR YOU2.mp4" type="video/mp4" />
+        </video>
+      </div>
+
+      <div class="video-notes" aria-label="Video notes">
+        <p>This simple sensor has a very low fault tolerance rate. Just a slight movement will cause it to lose its sensing ability. Moreover, our exposed wires always come into contact with the sensor, resulting in incorrect judgments. However, it can be fixed by simply taping them up. Could this device possibly take over some of the functions of the eyes? However, it seems that people can also sense whether there are walls in the immediate vicinity by detecting the air circulation.👁️👂</p>
+      </div>
+    </section>
+  </main>
+
+  <a class="triangle-button" href="index.html" aria-label="Go to cursor page" title="Go to cursor page"></a>
+
+  <script>
+   
+    const BALL_EMOJI = "🐚";
+
+    const buzzFrame = document.getElementById("buzzFrame");
+    const buzzBall = document.getElementById("buzzBall");
+    const signalBar = document.getElementById("signalBar");
+    const buzzAudio = document.getElementById("buzzAudio");
+    const mainVideo = document.getElementById("mainVideo");
+
+    const buzzState = {
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      radius: 48,
+      dragging: false,
+      pointerId: null,
+      grabOffsetX: 0,
+      grabOffsetY: 0,
+      lastPointerX: 0,
+      lastPointerY: 0,
+      lastPointerTime: 0,
+      lastFrameTime: 0,
+      hasPlacedBall: false
+    };
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function setupBallStyle() {
+      const emoji = BALL_EMOJI.trim();
+
+      if (emoji.length > 0) {
+        buzzBall.textContent = emoji;
+        buzzBall.classList.remove("empty");
+        buzzBall.classList.add("emoji");
+      } else {
+        buzzBall.textContent = "";
+        buzzBall.classList.add("empty");
+        buzzBall.classList.remove("emoji");
+      }
+    }
+
+    function getFrameMetrics() {
+      const frameStyle = window.getComputedStyle(buzzFrame);
+      return {
+        width: buzzFrame.clientWidth,
+        height: buzzFrame.clientHeight,
+        borderLeft: parseFloat(frameStyle.borderLeftWidth) || 0,
+        borderTop: parseFloat(frameStyle.borderTopWidth) || 0
+      };
+    }
+
+    function getFramePoint(event) {
+      const rect = buzzFrame.getBoundingClientRect();
+      const metrics = getFrameMetrics();
+
+      return {
+        x: event.clientX - rect.left - metrics.borderLeft,
+        y: event.clientY - rect.top - metrics.borderTop
+      };
+    }
+
+    function updateRadius() {
+      buzzState.radius = Math.max(20, buzzBall.offsetWidth / 2);
+    }
+
+    function placeOrClampBall() {
+      updateRadius();
+
+      const metrics = getFrameMetrics();
+      const r = buzzState.radius;
+
+      if (!buzzState.hasPlacedBall) {
+        buzzState.x = r + metrics.width * 0.08;
+        buzzState.y = metrics.height - r - metrics.height * 0.11;
+        buzzState.hasPlacedBall = true;
+      }
+
+      buzzState.x = clamp(buzzState.x, r, metrics.width - r);
+      buzzState.y = clamp(buzzState.y, r, metrics.height - r);
+      applyBallPosition();
+      updateBuzzVolume();
+    }
+
+    function applyBallPosition() {
+      buzzBall.style.left = `${buzzState.x}px`;
+      buzzBall.style.top = `${buzzState.y}px`;
+    }
+
+    function getSignalTargetX() {
+      const barCenter = signalBar.offsetLeft + signalBar.offsetWidth / 2;
+      return clamp(barCenter, buzzState.radius + 1, buzzFrame.clientWidth - buzzState.radius);
+    }
+
+    function updateBuzzVolume() {
+      const r = buzzState.radius;
+      const targetX = getSignalTargetX();
+      const volume = clamp((buzzState.x - r) / (targetX - r), 0, 1);
+
+      buzzAudio.volume = volume;
+      buzzFrame.setAttribute(
+        "aria-label",
+        `Drag the ball toward the white signal bar to increase buzz volume. Current volume ${Math.round(volume * 100)} percent.`
+      );
+    }
+
+    function unlockBuzzAudio() {
+      if (!buzzAudio.paused) return;
+
+      buzzAudio.volume = 0;
+      const playPromise = buzzAudio.play();
+
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(() => {
+          /* The browser may block audio until a stronger user gesture happens. */
+        });
+      }
+    }
+
+    function beginBuzzDrag(event) {
+      const point = getFramePoint(event);
+      const distanceToBall = Math.hypot(point.x - buzzState.x, point.y - buzzState.y);
+
+      /* Only pick up the ball when the pointer is close to it. */
+      if (distanceToBall > buzzState.radius + 28) return;
+
+      event.preventDefault();
+      unlockBuzzAudio();
+
+      buzzState.dragging = true;
+      buzzState.pointerId = event.pointerId;
+      buzzState.grabOffsetX = point.x - buzzState.x;
+      buzzState.grabOffsetY = point.y - buzzState.y;
+      buzzState.lastPointerX = buzzState.x;
+      buzzState.lastPointerY = buzzState.y;
+      buzzState.lastPointerTime = performance.now();
+      buzzState.vx = 0;
+      buzzState.vy = 0;
+
+      buzzBall.classList.add("grabbed");
+      buzzFrame.setPointerCapture(event.pointerId);
+    }
+
+    function moveBuzzDrag(event) {
+      if (!buzzState.dragging || event.pointerId !== buzzState.pointerId) return;
+
+      event.preventDefault();
+
+      const now = performance.now();
+      const point = getFramePoint(event);
+      const metrics = getFrameMetrics();
+      const r = buzzState.radius;
+      const nextX = clamp(point.x - buzzState.grabOffsetX, r, metrics.width - r);
+      const nextY = clamp(point.y - buzzState.grabOffsetY, r, metrics.height - r);
+      const dt = Math.max((now - buzzState.lastPointerTime) / 1000, 0.001);
+
+      buzzState.vx = (nextX - buzzState.lastPointerX) / dt;
+      buzzState.vy = (nextY - buzzState.lastPointerY) / dt;
+      buzzState.x = nextX;
+      buzzState.y = nextY;
+      buzzState.lastPointerX = nextX;
+      buzzState.lastPointerY = nextY;
+      buzzState.lastPointerTime = now;
+
+      applyBallPosition();
+      updateBuzzVolume();
+    }
+
+    function endBuzzDrag(event) {
+      if (!buzzState.dragging || event.pointerId !== buzzState.pointerId) return;
+
+      buzzState.dragging = false;
+      buzzState.pointerId = null;
+      buzzState.vx = clamp(buzzState.vx, -1500, 1500);
+      buzzState.vy = clamp(buzzState.vy, -1500, 1500);
+      buzzBall.classList.remove("grabbed");
+
+      try {
+        buzzFrame.releasePointerCapture(event.pointerId);
+      } catch (error) {
+        /* Pointer capture may already be released by the browser. */
+      }
+    }
+
+    function animateBuzzBall(currentTime) {
+      if (!buzzState.lastFrameTime) buzzState.lastFrameTime = currentTime;
+      const dt = Math.min((currentTime - buzzState.lastFrameTime) / 1000, 0.033);
+      buzzState.lastFrameTime = currentTime;
+
+      if (!buzzState.dragging) {
+        const metrics = getFrameMetrics();
+        const r = buzzState.radius;
+        const gravity = 560;
+        const bounce = 0.72;
+        const airFriction = 0.992;
+        const floorFriction = 0.88;
+
+        buzzState.vy += gravity * dt;
+        buzzState.x += buzzState.vx * dt;
+        buzzState.y += buzzState.vy * dt;
+        buzzState.vx *= airFriction;
+        buzzState.vy *= airFriction;
+
+        if (buzzState.x < r) {
+          buzzState.x = r;
+          buzzState.vx = Math.abs(buzzState.vx) * bounce;
+        }
+
+        if (buzzState.x > metrics.width - r) {
+          buzzState.x = metrics.width - r;
+          buzzState.vx = -Math.abs(buzzState.vx) * bounce;
+        }
+
+        if (buzzState.y < r) {
+          buzzState.y = r;
+          buzzState.vy = Math.abs(buzzState.vy) * bounce;
+        }
+
+        if (buzzState.y > metrics.height - r) {
+          buzzState.y = metrics.height - r;
+          buzzState.vy = -Math.abs(buzzState.vy) * bounce;
+          buzzState.vx *= floorFriction;
+
+          if (Math.abs(buzzState.vy) < 28) buzzState.vy = 0;
+          if (Math.abs(buzzState.vx) < 8) buzzState.vx = 0;
+        }
+
+        applyBallPosition();
+        updateBuzzVolume();
+      }
+
+      requestAnimationFrame(animateBuzzBall);
+    }
+
+    buzzFrame.addEventListener("pointerdown", beginBuzzDrag);
+    buzzFrame.addEventListener("pointermove", moveBuzzDrag);
+    buzzFrame.addEventListener("pointerup", endBuzzDrag);
+    buzzFrame.addEventListener("pointercancel", endBuzzDrag);
+
+    mainVideo.addEventListener("click", () => {
+      if (mainVideo.paused) {
+        mainVideo.play();
+      } else {
+        mainVideo.pause();
+      }
+    });
+
+    window.addEventListener("load", () => {
+      setupBallStyle();
+      placeOrClampBall();
+      requestAnimationFrame(animateBuzzBall);
+    });
+
+    window.addEventListener("resize", () => {
+      window.clearTimeout(window.buzzResizeTimer);
+      window.buzzResizeTimer = window.setTimeout(placeOrClampBall, 120);
+    });
+  </script>
+</body>
+</html>

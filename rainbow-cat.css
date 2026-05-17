@@ -1,0 +1,18 @@
+/* Rainbow Cat cursor mode */
+#rainbowCatCanvas {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 9997 !important;
+  pointer-events: none !important;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+body.rainbow-cat-mode #rainbowCatCanvas {
+  opacity: 1;
+}
+
+body.rainbow-cat-mode .cursor,
+body.rainbow-cat-mode .trail {
+  display: none;
+}

@@ -1,0 +1,662 @@
+<head>
+  <link rel="stylesheet" href="triangle-button.css" />
+  <link rel="stylesheet" href="top-marquee.css" />
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Interactive Component Physics Lab</title>
+<!-- 可复用星空背景 + 自定义鼠标：其他 HTML 也只需要引用这两个文件 -->
+<link rel="stylesheet" href="space-effects.css" />
+<script src="space-effects.js" defer></script>
+<style>
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    width: 100vw;
+    height: 100vh;
+    background: black;
+    overflow: hidden;
+    cursor: none;
+    font-family: Arial, Helvetica, sans-serif;
+    user-select: none;
+  }
+
+  #world {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    overflow: hidden;
+  }
+
+  .component {
+    position: absolute;
+    width: 86px;
+    height: 86px;
+    border-radius: 14px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    touch-action: none;
+    z-index: 8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    will-change: transform;
+  }
+
+  .component.dragging {
+    z-index: 30;
+    transform-origin: center;
+    filter:
+      drop-shadow(0 0 10px rgba(255, 255, 255, 0.9))
+      drop-shadow(0 18px 18px rgba(0, 0, 0, 0.75));
+  }
+
+  .component img {
+    width: 125%;
+    height: 125%;
+    object-fit: contain;
+    pointer-events: none;
+    filter: drop-shadow(0 7px 8px rgba(0, 0, 0, 0.72));
+  }
+
+  .fallback-name {
+    display: none;
+    width: 100%;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: rgba(255,255,255,0.7);
+    font-size: 10px;
+    line-height: 1.15;
+    padding: 4px;
+    border: 1px dashed rgba(255,255,255,0.35);
+    border-radius: 12px;
+    background: rgba(0,0,0,0.18);
+    text-shadow: 0 0 8px rgba(255, 255, 255, 0.55);
+    white-space: pre-line;
+  }
+
+  .image-missing img { display: none; }
+  .image-missing .fallback-name { display: flex; }
+
+  /* 扫描框与解释框：完全使用屏幕比例定位。
+     横向：扫描框中心在 37.5vw，解释框中心在 62.5vw，二者以 50vw 中线左右对称。
+     纵向：二者都在 50% 高度中心。
+  */
+  :root {
+    --zone-size: min(20vw, 36vh);
+    --scan-x: 37.5vw;
+    --info-x: 62.5vw;
+    --zone-y: 50%;
+  }
+
+  #inspectBox {
+    position: fixed;
+    left: var(--scan-x);
+    top: var(--zone-y);
+    width: var(--zone-size);
+    height: var(--zone-size);
+    transform: translate(-50%, -50%);
+    border: 4px solid #050505;
+    background: rgba(0, 0, 0, 0.13);
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.65),
+      0 0 22px rgba(255, 255, 255, 0.24),
+      inset 0 0 26px rgba(0, 0, 0, 0.65);
+    z-index: 12;
+    pointer-events: none;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  #inspectBox::after {
+    content: "SCAN AREA";
+    position: absolute;
+    left: 50%;
+    bottom: -24px;
+    transform: translateX(-50%);
+    color: rgba(255, 255, 255, 0.58);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    white-space: nowrap;
+  }
+
+  #inspectBox.active {
+    transform: translate(-50%, -50%) scale(1.05);
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.95),
+      0 0 30px rgba(255, 255, 255, 0.55),
+      inset 0 0 26px rgba(255, 255, 255, 0.12);
+  }
+
+  /* 解释框：与扫描框左右对称，保持同一高度，避免重叠。 */
+  #infoPanel {
+    position: fixed;
+    left: var(--info-x);
+    top: var(--zone-y);
+    width: var(--zone-size);
+    min-height: var(--zone-size);
+    transform: translate(-50%, -50%);
+    padding: 20px 22px;
+    border: 4px solid #050505;
+    background: rgba(0, 0, 0, 0.62);
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.55),
+      0 0 26px rgba(255, 255, 255, 0.18),
+      inset 0 0 28px rgba(255, 255, 255, 0.05);
+    color: white;
+    z-index: 13;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+
+  #infoPanel.visible {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  #infoPanel .hint {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  #infoTitle {
+    margin: 8px 0 10px;
+    font-size: clamp(18px, 2vw, 26px);
+    line-height: 1.1;
+    font-weight: 800;
+    text-shadow: 0 0 14px rgba(255,255,255,0.45);
+  }
+
+  #infoText {
+    margin: 0;
+    font-size: clamp(13px, 1.2vw, 16px);
+    line-height: 1.45;
+    color: rgba(255, 255, 255, 0.84);
+  }
+
+  #instruction {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 60;
+    max-width: min(520px, calc(100vw - 44px));
+    padding: 18px 22px;
+    color: rgba(255, 255, 255, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: rgba(0, 0, 0, 0.56);
+    backdrop-filter: blur(6px);
+    font-size: clamp(13px, 1.15vw, 16px);
+    line-height: 1.55;
+    letter-spacing: 0.02em;
+    text-align: center;
+    box-shadow: 0 0 26px rgba(255,255,255,0.16);
+    animation: instructionFade 5s ease forwards;
+  }
+
+  @keyframes instructionFade {
+    0%, 68% { opacity: 1; }
+    100% { opacity: 0; visibility: hidden; }
+  }
+
+  @media (max-width: 760px) {
+    :root {
+      --zone-size: 28vw;
+      --scan-x: 32vw;
+      --info-x: 68vw;
+      --zone-y: 50%;
+    }
+    #infoPanel {
+      padding: 3vw;
+    }
+    #infoText {
+      font-size: 2.8vw;
+      line-height: 1.35;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="top-marquee" aria-label="Scrolling announcement">
+  <div class="marquee-track">
+    <span class="marquee-text">WELCOME TO MY "COMPONENTS NOTES"!</span>
+  </div>
+</div>
+
+  <div id="world"></div>
+  <div id="inspectBox" aria-hidden="true"></div>
+  <aside id="infoPanel" aria-live="polite">
+    <p class="hint">Component information</p>
+    <h1 id="infoTitle">Pick up a component</h1>
+    <p id="infoText">Drag a PNG component into the scan area to reveal its explanation here.</p>
+  </aside>
+  <div id="instruction">Drag a component image. Hold it over the scan area to reveal its explanation in the matching box.</div>
+
+<script>
+const COMPONENTS = [
+  {
+    "order": 1,
+    "name": "IR Remote Control",
+    "annotation": "Sends wireless infrared signals to control Arduino projects, such as switching modes, changing values, or triggering actions.",
+    "file": "IR Remote Control.png"
+  },
+  {
+    "order": 2,
+    "name": "LED Set",
+    "annotation": "Small light-emitting components used for visual feedback, decoration, indicators, or simple light effects.",
+    "file": "LED Set.png"
+  },
+  {
+    "order": 3,
+    "name": "PIR Motion Sensor",
+    "annotation": "Detects human movement by sensing infrared changes, often used for motion-triggered lights or interactive installations.",
+    "file": "PIR Motion Sensor.png"
+  },
+  {
+    "order": 4,
+    "name": "ELEGOO UNO R3 Board",
+    "annotation": "The main controller board that runs code, reads sensors, and controls outputs such as LEDs, motors, and buzzers.",
+    "file": "ELEGOO UNO R3 Board.png"
+  },
+  {
+    "order": 5,
+    "name": "Resistor Assortment Kit",
+    "annotation": "A collection of resistors with different resistance values, used to limit current, divide voltage, and protect components such as LEDs.",
+    "file": "Resistor Assortment Kit.png"
+  },
+  {
+    "order": 6,
+    "name": "Relay Module",
+    "annotation": "Works as an electronic switch, allowing a low-power Arduino signal to control higher-power devices.",
+    "file": "Relay Module.png"
+  },
+  {
+    "order": 7,
+    "name": "Mini Breadboard",
+    "annotation": "A solderless board used to quickly build and test circuits without permanent connections.",
+    "file": "Mini Breadboard.png"
+  },
+  {
+    "order": 8,
+    "name": "USB Cable",
+    "annotation": "Connects the Arduino board to a computer for power, code uploading, and serial communication.",
+    "file": "USB Cable.png"
+  },
+  {
+    "order": 9,
+    "name": "Ultrasonic Distance Sensor",
+    "annotation": "Measures distance by sending ultrasonic waves and detecting their echo from nearby objects.",
+    "file": "Ultrasonic Distance Sensor.png"
+  },
+  {
+    "order": 10,
+    "name": "Stepper Motor",
+    "annotation": "Rotates in precise steps, making it useful for controlled movement, rotating platforms, or mechanical interactions.",
+    "file": "Stepper Motor.png"
+  },
+  {
+    "order": 11,
+    "name": "Joystick Module",
+    "annotation": "Provides directional input, allowing users to control movement, menus, or interactive elements.",
+    "file": "Joystick Module.png"
+  },
+  {
+    "order": 13,
+    "name": "Servo Motor",
+    "annotation": "Rotates to a specific angle, commonly used for controlled movement such as opening, pointing, or turning objects.",
+    "file": "Servo Motor.png"
+  },
+  {
+    "order": 14,
+    "name": "DC Motor with Fan Blade",
+    "annotation": "Produces continuous rotation and airflow, useful for fan effects or simple moving mechanisms.",
+    "file": "DC Motor with Fan Blade.png"
+  },
+  {
+    "order": 15,
+    "name": "Photoresistor / LDR",
+    "annotation": "Detects light intensity and can trigger responses when the environment becomes brighter or darker.",
+    "file": "Photoresistor LDR.png"
+  },
+  {
+    "order": 16,
+    "name": "IR Receiver Module",
+    "annotation": "Receives infrared signals from a remote control and sends them to the Arduino for processing.",
+    "file": "IR Receiver Module.png"
+  },
+  {
+    "order": 17,
+    "name": "DHT11 Temperature and Humidity Sensor",
+    "annotation": "Measures temperature and humidity in the surrounding environment.",
+    "file": "DHT11 Temperature and Humidity Sensor.png"
+  },
+  {
+    "order": 18,
+    "name": "Active Buzzer Module",
+    "annotation": "Produces sound or warning tones when triggered by the Arduino.",
+    "file": "Active Buzzer Module.png"
+  },
+  {
+    "order": 19,
+    "name": "4-Digit 7-Segment Display",
+    "annotation": "Displays numbers such as time, scores, distance, countdowns, or sensor readings.",
+    "file": "4-Digit 7-Segment Display.png"
+  }
+];
+
+/* 物理图片块 */
+const world = document.getElementById("world");
+const inspectBox = document.getElementById("inspectBox");
+const infoPanel = document.getElementById("infoPanel");
+const infoTitle = document.getElementById("infoTitle");
+const infoText = document.getElementById("infoText");
+const items = [];
+
+const physics = {
+  gravity: 1850,
+  air: 0.996,
+  bounce: 0.18,
+  floorFriction: 0.86,
+  wallFriction: 0.92,
+  bottomPadding: 18
+};
+
+let blockSize = getBlockSize();
+let activeDrag = null;
+let lastTime = performance.now();
+
+function getBlockSize() {
+  return Math.round(Math.max(64, Math.min(92, window.innerWidth / 12)));
+}
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function buildImagePathList(fileName) {
+  const normal = fileName;
+  const upperExt = fileName.replace(/\.png$/i, ".PNG");
+  const lowerExt = fileName.replace(/\.png$/i, ".png");
+  const fileVariants = [...new Set([normal, lowerExt, upperExt])];
+  const folders = ["images/", "./", ""];
+  const paths = [];
+
+  folders.forEach(folder => {
+    fileVariants.forEach(name => paths.push(folder + name));
+  });
+
+  return [...new Set(paths)];
+}
+
+function loadComponentImage(img, el, fileName) {
+  const paths = buildImagePathList(fileName);
+  let index = 0;
+
+  img.onload = () => {
+    el.classList.remove("image-missing");
+  };
+
+  img.onerror = () => {
+    index += 1;
+    if (index < paths.length) {
+      img.src = paths[index];
+    } else {
+      el.classList.add("image-missing");
+    }
+  };
+
+  img.src = paths[0];
+}
+
+function createItem(data, index) {
+  const el = document.createElement("div");
+  el.className = "component";
+  el.setAttribute("role", "img");
+  el.setAttribute("aria-label", data.name);
+
+  const img = document.createElement("img");
+  img.alt = data.name;
+  img.draggable = false;
+  loadComponentImage(img, el, data.file);
+
+  const fallback = document.createElement("div");
+  fallback.className = "fallback-name";
+  fallback.textContent = "PNG\nmissing";
+
+  el.appendChild(img);
+  el.appendChild(fallback);
+  world.appendChild(el);
+
+  const item = {
+    data,
+    el,
+    x: Math.random() * Math.max(1, window.innerWidth - blockSize),
+    y: -120 - index * 18,
+    vx: (Math.random() - 0.5) * 120,
+    vy: Math.random() * 40,
+    w: blockSize,
+    h: blockSize,
+    dragged: false
+  };
+
+  el.addEventListener("pointerdown", event => beginDrag(event, item));
+  items.push(item);
+}
+
+COMPONENTS.forEach(createItem);
+resizeItems();
+
+function beginDrag(event, item) {
+  event.preventDefault();
+  item.el.setPointerCapture?.(event.pointerId);
+  activeDrag = {
+    item,
+    pointerId: event.pointerId,
+    offsetX: event.clientX - item.x,
+    offsetY: event.clientY - item.y,
+    lastX: event.clientX,
+    lastY: event.clientY,
+    lastT: performance.now()
+  };
+  item.dragged = true;
+  item.vx = 0;
+  item.vy = 0;
+  item.el.classList.add("dragging");
+  moveDraggedItem(event);
+}
+
+document.addEventListener("pointermove", event => {
+  if (!activeDrag) return;
+  if (event.pointerId !== activeDrag.pointerId) return;
+  moveDraggedItem(event);
+});
+
+document.addEventListener("pointerup", endDrag);
+document.addEventListener("pointercancel", endDrag);
+
+function moveDraggedItem(event) {
+  if (!activeDrag) return;
+  const item = activeDrag.item;
+  const now = performance.now();
+  const dt = Math.max((now - activeDrag.lastT) / 1000, 0.016);
+  const newX = clamp(event.clientX - activeDrag.offsetX, 0, window.innerWidth - item.w);
+  const newY = clamp(event.clientY - activeDrag.offsetY, 0, window.innerHeight - item.h - physics.bottomPadding);
+
+  item.vx = (newX - item.x) / dt;
+  item.vy = (newY - item.y) / dt;
+  item.x = newX;
+  item.y = newY;
+
+  activeDrag.lastX = event.clientX;
+  activeDrag.lastY = event.clientY;
+  activeDrag.lastT = now;
+  updateInfoState(item);
+}
+
+function endDrag(event) {
+  if (!activeDrag) return;
+  if (event.pointerId !== undefined && event.pointerId !== activeDrag.pointerId) return;
+  activeDrag.item.dragged = false;
+  activeDrag.item.el.classList.remove("dragging");
+  activeDrag = null;
+  hideInfo();
+}
+
+function updateInfoState(item) {
+  const box = inspectBox.getBoundingClientRect();
+  const cx = item.x + item.w / 2;
+  const cy = item.y + item.h / 2;
+  const inside = cx >= box.left && cx <= box.right && cy >= box.top && cy <= box.bottom;
+
+  inspectBox.classList.toggle("active", inside);
+  if (inside) {
+    infoTitle.textContent = item.data.name;
+    infoText.textContent = item.data.annotation;
+    infoPanel.classList.add("visible");
+  } else {
+    infoPanel.classList.remove("visible");
+  }
+}
+
+function hideInfo() {
+  inspectBox.classList.remove("active");
+  infoPanel.classList.remove("visible");
+}
+
+function resizeItems() {
+  blockSize = getBlockSize();
+  items.forEach(item => {
+    item.w = blockSize;
+    item.h = blockSize;
+    item.el.style.width = blockSize + "px";
+    item.el.style.height = blockSize + "px";
+    item.x = clamp(item.x, 0, window.innerWidth - item.w);
+    item.y = clamp(item.y, -200, window.innerHeight - item.h - physics.bottomPadding);
+  });
+}
+
+function applyBounds(item) {
+  const maxX = window.innerWidth - item.w;
+  const maxY = window.innerHeight - item.h - physics.bottomPadding;
+
+  if (item.x < 0) {
+    item.x = 0;
+    item.vx = Math.abs(item.vx) * physics.bounce;
+  } else if (item.x > maxX) {
+    item.x = maxX;
+    item.vx = -Math.abs(item.vx) * physics.bounce;
+  }
+
+  if (item.y < -260) {
+    item.y = -260;
+    item.vy = Math.abs(item.vy) * physics.bounce;
+  } else if (item.y > maxY) {
+    item.y = maxY;
+    if (Math.abs(item.vy) < 75) item.vy = 0;
+    else item.vy = -Math.abs(item.vy) * physics.bounce;
+    item.vx *= physics.floorFriction;
+  }
+}
+
+function resolveCollision(a, b) {
+  if (a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y) return;
+
+  const overlapX = Math.min(a.x + a.w - b.x, b.x + b.w - a.x);
+  const overlapY = Math.min(a.y + a.h - b.y, b.y + b.h - a.y);
+  const aCenterX = a.x + a.w / 2;
+  const bCenterX = b.x + b.w / 2;
+  const aCenterY = a.y + a.h / 2;
+  const bCenterY = b.y + b.h / 2;
+  const sx = aCenterX < bCenterX ? -1 : 1;
+  const sy = aCenterY < bCenterY ? -1 : 1;
+  const aMovable = !a.dragged;
+  const bMovable = !b.dragged;
+
+  if (overlapX < overlapY) {
+    const push = overlapX + 0.6;
+    if (aMovable && bMovable) {
+      a.x += sx * push / 2;
+      b.x -= sx * push / 2;
+      const av = a.vx;
+      a.vx = b.vx * 0.2;
+      b.vx = av * 0.2;
+    } else if (aMovable) {
+      a.x += sx * push;
+      a.vx = sx * Math.abs(a.vx) * 0.35;
+    } else if (bMovable) {
+      b.x -= sx * push;
+      b.vx = -sx * Math.abs(b.vx) * 0.35;
+    }
+  } else {
+    const push = overlapY + 0.6;
+    if (aMovable && bMovable) {
+      a.y += sy * push / 2;
+      b.y -= sy * push / 2;
+      const av = a.vy;
+      a.vy = b.vy * 0.18;
+      b.vy = av * 0.18;
+    } else if (aMovable) {
+      a.y += sy * push;
+      a.vy = sy * Math.abs(a.vy) * 0.22;
+    } else if (bMovable) {
+      b.y -= sy * push;
+      b.vy = -sy * Math.abs(b.vy) * 0.22;
+    }
+  }
+
+  applyBounds(a);
+  applyBounds(b);
+}
+
+function step(now) {
+  const dt = Math.min((now - lastTime) / 1000, 0.032);
+  lastTime = now;
+
+  items.forEach(item => {
+    if (!item.dragged) {
+      item.vy += physics.gravity * dt;
+      item.vx *= physics.air;
+      item.vy *= physics.air;
+      item.x += item.vx * dt;
+      item.y += item.vy * dt;
+      applyBounds(item);
+    }
+  });
+
+  for (let k = 0; k < 4; k++) {
+    for (let i = 0; i < items.length; i++) {
+      for (let j = i + 1; j < items.length; j++) {
+        resolveCollision(items[i], items[j]);
+      }
+    }
+  }
+
+  items.forEach(item => {
+    item.el.style.transform = `translate3d(${item.x}px, ${item.y}px, 0)`;
+  });
+
+  if (activeDrag) updateInfoState(activeDrag.item);
+  requestAnimationFrame(step);
+}
+requestAnimationFrame(step);
+
+window.addEventListener("resize", () => {
+  resizeItems();
+  for (let k = 0; k < 8; k++) {
+    for (let i = 0; i < items.length; i++) {
+      for (let j = i + 1; j < items.length; j++) resolveCollision(items[i], items[j]);
+    }
+  }
+});
+</script>
+<a class="triangle-button" href="I HEAR YOU.html" aria-label="Go to cursor page" title="Go to cursor page"></a>
+</body>
+</html>

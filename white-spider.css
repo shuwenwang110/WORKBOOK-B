@@ -1,0 +1,18 @@
+/* White Spider cursor mode */
+#whiteSpiderCanvas {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 9997 !important;
+  pointer-events: none !important;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+body.white-spider-mode #whiteSpiderCanvas {
+  opacity: 1;
+}
+
+body.white-spider-mode .cursor,
+body.white-spider-mode .trail {
+  display: none;
+}
